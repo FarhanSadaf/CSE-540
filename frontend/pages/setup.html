@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setup | Credential Registry</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="/">Credential Registry</a>
+      <nav aria-label="Main navigation">
+        <a href="/student">Student</a>
+        <a href="/university">University</a>
+        <a href="/employer">Employer</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>Set up MetaMask</h1>
+    <p class="intro">Connect the demo accounts to the local Hardhat network.</p>
+
+    <ol class="setup-steps">
+      <li>
+        <h2>Install MetaMask in Chrome</h2>
+        <p>Install the extension from the <a href="https://metamask.com/download">MetaMask download page</a>. Open it in Chrome and finish setup or unlock your wallet.</p>
+      </li>
+      <li>
+        <h2>Add the local network</h2>
+        <p>In MetaMask, open <strong>Tokens → All networks → Manage networks → Add a custom network</strong>. Enter these details and save.</p>
+        <dl class="record">
+          <div><dt>Network name</dt><dd>Hardhat Local</dd></div>
+          <div><dt>RPC URL</dt><dd><code data-setup="rpcUrl"></code></dd></div>
+          <div><dt>Chain ID</dt><dd><code data-setup="chainId"></code></dd></div>
+          <div><dt>Currency symbol</dt><dd><code data-setup="currency"></code></dd></div>
+        </dl>
+      </li>
+      <li>
+        <h2>Import the two demo accounts</h2>
+        <p>In MetaMask’s account selector, choose <strong>Add wallet → Import an account</strong>. Paste the private test keys printed in Terminal, one at a time.</p>
+        <p>Match the imported accounts to these public addresses.</p>
+        <dl class="record">
+          <div><dt>Student</dt><dd><code data-setup="student"></code></dd></div>
+          <div><dt>University</dt><dd><code data-setup="university"></code></dd></div>
+        </dl>
+      </li>
+      <li>
+        <h2>Connect your student wallet</h2>
+        <p id="wallet-instructions">Select the student account in MetaMask. Click <strong>Connect wallet</strong> and approve account access and the network switch if prompted.</p>
+        <div class="wallet">
+          <button type="button" id="connect-wallet">Connect wallet</button>
+          <output id="wallet-status">Not connected</output>
+          <code id="wallet-address" hidden></code>
+          <output id="wallet-feedback"></output>
+        </div>
+        <p class="next-step" id="wallet-next-step" hidden><a href="/student">Continue to student registration</a></p>
+      </li>
+    </ol>
+  </main>
+
+  <script type="module" src="/shared.js"></script>
+</body>
+</html>

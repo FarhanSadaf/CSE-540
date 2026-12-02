@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Employer | Credential Registry</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="/">Credential Registry</a>
+      <nav aria-label="Main navigation">
+        <a href="/student">Student</a>
+        <a href="/university">University</a>
+        <a href="/employer" aria-current="page">Employer</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>Employer</h1>
+    <p class="intro">Check the university’s signature and the credential’s current status.</p>
+
+    <section class="panel single-task">
+      <h2>Verify a credential</h2>
+      <form id="verify-credential">
+        <label for="credential-file">Signed credential from student</label>
+        <input id="credential-file" name="credential" type="file" accept=".json,application/json" required>
+        <button>Verify credential</button>
+        <output></output>
+      </form>
+      <dl class="record" id="credential-result" hidden>
+        <div><dt>Student ID</dt><dd data-credential="studentId"></dd></div>
+        <div><dt>University</dt><dd data-credential="university"></dd></div>
+        <div><dt>Degree</dt><dd data-credential="degree"></dd></div>
+      </dl>
+
+      <div class="proof-controls" id="proof-controls" hidden>
+        <h2>Check wallet ownership</h2>
+        <p>Keep this tab open while the student signs the request.</p>
+        <button class="secondary" type="button" id="create-request">Download proof request</button>
+        <form id="verify-proof" hidden>
+          <label for="proof-file">Signed proof from student</label>
+          <input id="proof-file" name="proof" type="file" accept=".json,application/json" required>
+          <button>Verify wallet ownership</button>
+          <output></output>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/employer.js"></script>
+</body>
+</html>
