@@ -1,94 +1,72 @@
-# CSE 540 - Group 25 - Project 2
+# CSE 540 - Group 25
 
 Decentralized Identity and Access Management (IAM) dApp
 
 Maxwell Goisman, Abdullah Alzoabi, Nawaf Alsufiani, Ju-Won Hyun, Farhan Sadaf
 
-## Our project
+## The problem
 
-We are building a system for verifying university credentials. Universities sign and issue credentials. Students control who sees them and which details they share. Employers check who signed them, whether the data has changed, and whether the credentials are still valid.
+Employers usually verify a degree by contacting the university registrar or a paid clearinghouse. This is slow, the employer has to trust a middleman, and the student has no say in how much of their record is shared. Student records also sit in central databases, so one breach can expose many students at once.
 
-- **On-chain:** approved university wallets, student DID hashes, credential hashes, revocation status, and verification events. No personal data is stored on-chain.
-- **Off-chain:** the full signed credential, encrypted with AES-256-GCM in an off-chain store. Only the student gets the decryption key.
-- **Selective disclosure:** each claim (student ID, university, degree, issue date) has its own salt. A student can share only some claims, and the employer can still check the university's signature and the on-chain hash.
-- **Audit log:** an employer can record a check on-chain with `verifyAndLogCredential()`, which emits a `CredentialVerified` event.
+## Why blockchain
 
-## Main files
+- **No middleman for verification.** Anyone can check a credential against the chain without contacting the university.
+- **Tamper evidence.** The credential hash is recorded on-chain, so any change to the credential is detected.
+- **Shared trust list.** The list of approved universities is public, and removing a university invalidates its credentials immediately.
+- **Student control.** The student holds the credential and decides what each employer sees.
 
-- `server.js` - starts the local chain, serves the browser demo, and runs the encrypted off-chain store (`/api/credentials`).
-- `frontend/pages/` - HTML pages for the browser demo.
-- `frontend/js/` - wallet connections and the student, university, and employer flows.
-- `frontend/styles/` - the stylesheet shared by all demo pages.
-- `contracts/IssuerRegistry.sol` - approves universities and removes their approval.
-- `contracts/CredentialRegistry.sol` - registers student DID hashes and handles issuing, revoking, checking, and logging credentials.
-- `contracts/interfaces/` - defines the interfaces for both contracts.
-- `credential-management/credential.js` - credential format, per-claim salts, selective disclosure, and AES-256-GCM encryption. The browser and the CLI use the same file.
-- `credential-management/signature.js` - signs credential hashes and recovers the signer’s address.
-- `credential-management/verification.js` - verifies a presentation: format, issuance record, signer, and on-chain status.
-- `credential-management/encrypted-store.js` - off-chain store that only holds ciphertext.
-- `data/demo-credentials.csv` - contains 20 sample credentials for 5 students.
-- `test/` - structured tests for the contracts and the off-chain modules.
-- `scripts/check-contracts.js` - checks contract permissions, invalid inputs, duplicates, revocation, and events.
-- `scripts/integrated-demo.js` - connects the modules and runs the complete demo.
-- `scripts/gas-report.js` - measures gas used by deployment and each contract function.
+Only hashes, addresses, and status go on-chain. Personal data stays off-chain and encrypted.
+
+## Stakeholders
+
+| Role | What they do |
+| --- | --- |
+| **Admin** | Deploys the contracts. Approves or removes universities. |
+| **University (issuer)** | Signs and issues credentials. Revokes them when needed. |
+| **Student (holder)** | Registers a DID. Holds the decryption key. Chooses which claims to share. |
+| **Employer (verifier)** | Verifies a presentation. Can record the check on-chain. Checks wallet ownership. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[University] -- "1 encrypted credential" --> DB[(Encrypted store)]
+  U -- "2 issue hash" --> CR[CredentialRegistry]
+  U -. "3 key file" .-> S[Student]
+  DB -- "4 fetch + decrypt" --> S
+  S -. "5 presentation (selected claims)" .-> E[Employer]
+  E -- "6 verify / log check" --> CR
+  CR -- "issuer approved?" --> IR[IssuerRegistry]
+```
+
+| On-chain | Off-chain |
+| --- | --- |
+| Approved university addresses | Full credential claims |
+| Student DID hash and wallet | Per-claim salts |
+| Credential ID hash and credential hash | University signature |
+| Issuer, student address, revoked flag | AES-256-GCM ciphertext (off-chain store) |
+| Issuance, revocation, and verification events | Decryption key (student only) |
 
 ## How it works
 
-**Issuance:**
+**Issuance:** create the credential with a salt for each claim → the university signs the credential hash → encrypt the signed credential → store the ciphertext off-chain → record the hash on-chain → give the key file to the student.
 
-Create credential with per-claim salts → University signs the credential hash → Encrypt the signed credential → Store the ciphertext off-chain → Record the hash on-chain → Give the key to the student
+**Sharing:** the student fetches the ciphertext → decrypts it with the key → chooses which claims to reveal → sends the presentation to the employer.
 
-**Sharing:**
-
-Student fetches the ciphertext → Decrypts it with the key → Chooses which claims to reveal → Sends the presentation to the employer
-
-**Verification:**
-
-Rebuild the credential hash from the presentation → Find the issuance record → Match the signer to the recorded issuer → `isCredentialValid()` checks the hash, issuer approval, and revocation status → Optionally record the check with `verifyAndLogCredential()`
+**Verification:** rebuild the credential hash from the presentation → find the issuance record → match the signer to the recorded university → `isCredentialValid()` checks the hash, issuer approval, and revocation status → optionally record the check with `verifyAndLogCredential()`.
 
 A claim's hash is `SHA-256(JSON.stringify([field, value, salt]))`. The credential hash is `SHA-256(SHA-256(id) || claim hashes)`. A hidden claim is sent as its hash only. Its random salt stops anyone from guessing the value by hashing common values.
 
-## Demo results
+## Design decisions and trade-offs
 
-The command-line demo issues and verifies 20 credentials for 5 students, then checks these cases.
-
-| Scenario | Valid |
-| --- | --- |
-| Original credential (all claims) | true |
-| Degree only (selective disclosure) | true |
-| Changed degree | false |
-| Wrong signer | false |
-| Invalid signature | false |
-| Decrypting with another student's key | false |
-| Revoked credential | false |
-
-The wrong-signer case uses a second approved university. Verification requires a signature from the university that issued the credential. The demo also records one verification on-chain and reads the `CredentialVerified` event back.
-
-## Gas usage
-
-Measured with `scripts/gas-report.js` on the local Hardhat network (Solidity 0.8.34, optimizer off). Averages cover 5 students and 20 credentials.
-
-| Action | Caller | Gas |
+| Decision | Why | Trade-off |
 | --- | --- | --- |
-| Deploy `IssuerRegistry` | Admin | 534,275 |
-| Deploy `CredentialRegistry` | Admin | 1,042,509 |
-| `authorizeIssuer` | Admin | 47,741 |
-| `revokeIssuerAuthorization` | Admin | 25,847 |
-| `registerDID` | Student | 45,890 |
-| `issueCredential` | University | ~125,240 |
-| `revokeCredential` | University | 30,859 |
-| `verifyAndLogCredential` | Employer | 39,836 |
-| `isCredentialValid` | Employer | 37,850 (view call, free) |
-
-Issuing a credential costs the most because it writes a new record to storage. The cost stays the same as more credentials are issued because only hashes and addresses are stored on-chain. Selective disclosure and encryption happen off-chain, so they add no gas. Employers can check credentials for free with `isCredentialValid()` and pay only if they want an on-chain audit record.
-
-Cost in ETH = gas × gas price (gwei) × 10⁻⁹.
-
-## Tools
-
-Solidity, Hardhat, Ethers.js, Node.js, SHA-256, and AES-256-GCM (Web Crypto API).
-
-The demo runs on a local Hardhat network with test wallets.
+| Hashes on-chain, data off-chain | Keeps personal data out of a permanent public ledger and keeps gas low | Verification needs the off-chain presentation too |
+| Salted hashes for selective disclosure | Works with normal signatures and adds no gas | A shared claim is revealed in full; no range proofs |
+| Encrypted database instead of IPFS | Simple to run and easy to delete data from | Depends on one server |
+| Issuer approval checked at verification time | Removing a university revokes all its credentials in one transaction | A mistaken removal affects every credential from that university |
+| Free checks, optional logging | Employers verify for free and only pay for an audit record | The audit log only has checks that someone chose to record |
+| Public Ethereum | Anyone can verify without joining a network | Transaction metadata is public |
 
 ## How to run it
 
@@ -120,9 +98,26 @@ Browser demo steps:
 
 Each server restart starts a fresh chain and an empty off-chain store (`data/encrypted-credentials.json`).
 
-### Tests and command-line checks
+## Main files
 
-Run these after installing dependencies.
+- `server.js` - starts the local chain, serves the browser demo, and runs the encrypted off-chain store (`/api/credentials`).
+- `frontend/pages/` - HTML pages for the browser demo.
+- `frontend/js/` - wallet connections and the student, university, and employer flows.
+- `frontend/styles/` - the stylesheet shared by all demo pages.
+- `contracts/IssuerRegistry.sol` - approves universities and removes their approval.
+- `contracts/CredentialRegistry.sol` - registers student DID hashes and handles issuing, revoking, checking, and logging credentials.
+- `contracts/interfaces/` - defines the interfaces for both contracts.
+- `credential-management/credential.js` - credential format, per-claim salts, selective disclosure, and AES-256-GCM encryption. The browser and the CLI use the same file.
+- `credential-management/signature.js` - signs credential hashes and recovers the signer’s address.
+- `credential-management/verification.js` - verifies a presentation: format, issuance record, signer, and on-chain status.
+- `credential-management/encrypted-store.js` - off-chain store that only holds ciphertext.
+- `data/demo-credentials.csv` - contains 20 sample credentials for 5 students.
+- `test/` - structured tests for the contracts and the off-chain modules.
+- `scripts/check-contracts.js` - checks contract permissions, invalid inputs, duplicates, revocation, and events.
+- `scripts/integrated-demo.js` - connects the modules and runs the complete demo.
+- `scripts/gas-report.js` - measures gas used by deployment and each contract function.
+
+## Tests and results
 
 ```bash
 npx hardhat test
@@ -133,12 +128,55 @@ npx hardhat run scripts/gas-report.js
 
 `npx hardhat test` runs 30 tests for access control, input validation, issuance, revocation, verification logging, selective disclosure, encryption, the off-chain store, and end-to-end presentation checks.
 
-The integrated demo writes its ciphertext to `data/demo-encrypted-credentials.json`. Git ignores both store files.
+The integrated demo issues and verifies 20 credentials for 5 students, then checks these cases.
+
+| Scenario | Valid |
+| --- | --- |
+| Original credential (all claims) | true |
+| Degree only (selective disclosure) | true |
+| Changed degree | false |
+| Wrong signer | false |
+| Invalid signature | false |
+| Decrypting with another student's key | false |
+| Revoked credential | false |
+
+The wrong-signer case uses a second approved university. Verification requires a signature from the university that issued the credential. The demo also records one verification on-chain and reads the `CredentialVerified` event back. It writes its ciphertext to `data/demo-encrypted-credentials.json`. Git ignores both store files.
+
+## Gas usage
+
+Measured with `scripts/gas-report.js` on the local Hardhat network (Solidity 0.8.34, optimizer off). Averages cover 5 students and 20 credentials.
+
+| Action | Caller | Gas |
+| --- | --- | --- |
+| Deploy `IssuerRegistry` | Admin | 534,275 |
+| Deploy `CredentialRegistry` | Admin | 1,042,509 |
+| `authorizeIssuer` | Admin | 47,741 |
+| `revokeIssuerAuthorization` | Admin | 25,847 |
+| `registerDID` | Student | 45,890 |
+| `issueCredential` | University | ~125,240 |
+| `revokeCredential` | University | 30,859 |
+| `verifyAndLogCredential` | Employer | 39,836 |
+| `isCredentialValid` | Employer | 37,850 (view call, free) |
+
+Issuing a credential costs the most because it writes a new record to storage. The cost stays the same as more credentials are issued because only hashes and addresses are stored on-chain. Selective disclosure and encryption happen off-chain, so they add no gas. Employers can check credentials for free with `isCredentialValid()` and pay only if they want an on-chain audit record.
+
+Cost in ETH = gas × gas price (gwei) × 10⁻⁹. At 10 gwei, issuing one credential costs about 0.00125 ETH, and issuing 10,000 diplomas would cost about 12.5 ETH on Ethereum mainnet. A layer-2 network or batching would lower this.
+
+## Privacy and limitations
+
+- **Student ID hash can be guessed.** `registerDID` stores an unsalted hash of the student ID. Student IDs follow a small pattern, so someone could hash every possible ID and match it to a wallet.
+- **Credentials can be linked.** `CredentialIssued` records the student's wallet, so anyone can see how many credentials a wallet has and which universities issued them.
+- **Verification logs show activity.** `CredentialVerified` records which employer checked a credential and when. This is why logging is optional.
+- **Presentations can be correlated.** If a student shows the same credential to two employers, the two employers could compare files and link them.
+- **Local network only.** The system runs on a local Hardhat chain, not a public testnet.
+- **Simplified DID.** We anchor a DID hash tied to the wallet address instead of a full W3C DID document with keys and service endpoints.
 
 ## Future work
 
-- Zero-knowledge proofs, for example proving a GPA threshold without revealing the GPA.
+- Zero-knowledge proofs, for example proving a GPA threshold without revealing the GPA, and unlinkable presentations.
+- Salted DID hashes and a new wallet per credential to reduce linking.
+- Full W3C DID documents with key rotation.
 - Deploying to a public testnet such as Polygon Amoy or Sepolia.
-- Storing ciphertext on IPFS instead of a single server.
+- Storing ciphertext on IPFS or a replicated database instead of a single server.
 
 This class project uses dummy data and runs independently of ASU systems. The issuer is responsible for the academic claims in each credential.
