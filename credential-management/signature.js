@@ -1,12 +1,15 @@
-import { getBytes, verifyMessage } from "ethers";
-import { generateHash } from "./credential.js";
+// University signatures over the credential hash.
 
-export async function signCredential(credential, university) {
-  const hash = "0x" + generateHash(credential);
-  return university.signMessage(getBytes(hash));
+import { getBytes, verifyMessage } from "ethers";
+import { credentialHash } from "./credential.js";
+
+export function signCredential(credential, university) {
+  return university.signMessage(getBytes(credentialHash(credential)));
 }
 
-export function recoverSigner(credential, signature) {
-  const hash = "0x" + generateHash(credential);
+// Returns the address that signed the hash, or null if the signature is not
+// a 65-byte signature.
+export function recoverSigner(hash, signature) {
+  if (!/^0x[0-9a-f]{130}$/i.test(signature)) return null;
   return verifyMessage(getBytes(hash), signature);
 }

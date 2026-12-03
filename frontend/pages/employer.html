@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Employer | Credential Registry</title>
   <link rel="stylesheet" href="/styles.css">
+  <script type="importmap">{"imports":{"ethers":"/ethers.js"}}</script>
 </head>
 <body>
   <header class="site-header">
@@ -20,13 +21,13 @@
 
   <main class="wrap">
     <h1>Employer</h1>
-    <p class="intro">Check the university’s signature and the credential’s current status.</p>
+    <p class="intro">Check the university’s signature, the claims the student chose to share, and the credential’s current status.</p>
 
     <section class="panel single-task">
       <h2>Verify a credential</h2>
       <form id="verify-credential">
-        <label for="credential-file">Signed credential from student</label>
-        <input id="credential-file" name="credential" type="file" accept=".json,application/json" required>
+        <label for="credential-file">Credential presentation from student</label>
+        <input id="credential-file" name="presentation" type="file" accept=".json,application/json" required>
         <button>Verify credential</button>
         <output></output>
       </form>
@@ -34,7 +35,17 @@
         <div><dt>Student ID</dt><dd data-credential="studentId"></dd></div>
         <div><dt>University</dt><dd data-credential="university"></dd></div>
         <div><dt>Degree</dt><dd data-credential="degree"></dd></div>
+        <div><dt>Issued at</dt><dd data-credential="issuedAt"></dd></div>
       </dl>
+
+      <div class="proof-controls" id="log-controls" hidden>
+        <h2>Record this check on-chain</h2>
+        <p>Calls <code>verifyAndLogCredential()</code>, which saves a <code>CredentialVerified</code> event with no personal data. Use the employer account in MetaMask.</p>
+        <button class="secondary" type="button" id="log-verification">Record verification</button>
+        <output id="log-status"></output>
+        <h3>Verification history</h3>
+        <ul class="history" id="verification-history"></ul>
+      </div>
 
       <div class="proof-controls" id="proof-controls" hidden>
         <h2>Check wallet ownership</h2>

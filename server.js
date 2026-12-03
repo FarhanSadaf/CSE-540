@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { extname } from "node:path";
 import { ContractFactory, HDNodeWallet, JsonRpcProvider } from "ethers";
 import { artifacts, network } from "hardhat";
+import { loadEncrypted, resetStore, saveEncrypted } from "./credential-management/encrypted-store.js";
 
 const host = "127.0.0.1";
 const port = 3000;
@@ -10,9 +11,14 @@ const rpcPort = 8545;
 const rpcUrl = `http://${host}:${rpcPort}`;
 // These are Hardhat's public development wallets.
 const mnemonic = "test test test test test test test test test test test junk";
-const [university, student] = [1, 2].map(index =>
+const [university, student, employer] = [1, 2, 3].map(index =>
   HDNodeWallet.fromPhrase(mnemonic, "", `m/44'/60'/0'/0/${index}`)
 );
+
+// Off-chain store for encrypted credentials. Every server start deploys new
+// contracts, so the store starts empty too.
+const storeFile = new URL("./data/encrypted-credentials.json", import.meta.url);
+resetStore(storeFile);
 
 const files = new Map();
 const routes = {
@@ -38,6 +44,48 @@ for (const [path, name] of Object.entries(routes)) {
 }
 const ethersBundle = new URL("./node_modules/ethers/dist/ethers.min.js", import.meta.url);
 files.set("/ethers.js", ["text/javascript", await readFile(ethersBundle)]);
+
+// The browser uses the same credential modules as the CLI demo.
+for (const name of ["credential.js", "signature.js", "verification.js"]) {
+  const body = await readFile(new URL(`./credential-management/${name}`, import.meta.url));
+  files.set(`/lib/${name}`, [types[".js"], body]);
+}
+
+function sendJson(response, status, body) {
+  response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+}
+
+async function readBody(request) {
+  let body = "";
+  for await (const chunk of request) {
+    body += chunk;
+  }
+  return body;
+}
+
+// Off-chain store API. Only encrypted data passes through here.
+//   POST /api/credentials        body: { id, encrypted }
+//   GET  /api/credentials/<id>   returns { id, encrypted }
+async function handleApi(request, response, path) {
+  if (request.method === "POST" && path === "/api/credentials") {
+    const { id, encrypted } = JSON.parse(await readBody(request));
+    const error = saveEncrypted(storeFile, id, encrypted);
+    if (error) {
+      sendJson(response, 400, { error });
+      return;
+    }
+    sendJson(response, 201, { id });
+    return;
+  }
+
+  const id = path.replace("/api/credentials/", "");
+  const encrypted = request.method === "GET" ? loadEncrypted(storeFile, id) : null;
+  if (!encrypted) {
+    sendJson(response, 404, { error: "No stored credential with this ID." });
+    return;
+  }
+  sendJson(response, 200, { id, encrypted });
+}
 
 const [issuerArtifact, credentialArtifact] = await Promise.all([
   artifacts.readArtifact("IssuerRegistry"),
@@ -70,11 +118,16 @@ try {
     issuer: { address: await issuer.getAddress(), abi: issuerArtifact.abi },
     registry: { address: await registry.getAddress(), abi: credentialArtifact.abi },
     university: university.address,
-    student: student.address
+    student: student.address,
+    employer: employer.address
   })]);
 
   const site = createServer((request, response) => {
     const path = request.url.split("?")[0].replace(/\/$/, "") || "/";
+    if (path.startsWith("/api/")) {
+      handleApi(request, response, path).catch(() => sendJson(response, 400, { error: "Bad request." }));
+      return;
+    }
     const file = files.get(path);
     if (!file) {
       response.writeHead(404).end("Page not found");
@@ -89,6 +142,7 @@ try {
   console.log(`Add the demo network at ${rpcUrl}`);
   console.log(`University private test key: ${university.privateKey}`);
   console.log(`Student private test key:    ${student.privateKey}`);
+  console.log(`Employer private test key:   ${employer.privateKey}`);
 } catch (error) {
   await chain.close();
   throw error;

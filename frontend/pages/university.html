@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>University | Credential Registry</title>
   <link rel="stylesheet" href="/styles.css">
+  <script type="importmap">{"imports":{"ethers":"/ethers.js"}}</script>
 </head>
 <body>
   <header class="site-header">
@@ -35,7 +36,7 @@
     <div class="task-grid">
       <section class="panel">
         <h2>Issue a credential</h2>
-        <p>The student must register first. Give them the JSON file that downloads after issuance.</p>
+        <p>The student must register first. The credential is encrypted and stored off-chain. Give the student the key file that downloads after issuance.</p>
         <form id="issue-credential">
           <label for="issue-wallet">Student wallet address</label>
           <input id="issue-wallet" name="studentWallet" placeholder="0x…" aria-describedby="issue-wallet-help" required>
@@ -55,7 +56,7 @@
         <h2>Revoke a credential</h2>
         <p>Revoking a credential makes it invalid when an employer checks it.</p>
         <form id="revoke-credential">
-          <label for="revoke-id">Credential ID from the JSON file</label>
+          <label for="revoke-id">Credential ID from the key file</label>
           <input id="revoke-id" name="credentialId" required>
           <button class="secondary">Revoke credential</button>
           <output></output>

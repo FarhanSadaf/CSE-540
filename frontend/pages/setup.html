@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Setup | Credential Registry</title>
   <link rel="stylesheet" href="/styles.css">
+  <script type="importmap">{"imports":{"ethers":"/ethers.js"}}</script>
 </head>
 <body>
   <header class="site-header">
@@ -38,12 +39,13 @@
         </dl>
       </li>
       <li>
-        <h2>Import the two demo accounts</h2>
+        <h2>Import the three demo accounts</h2>
         <p>In MetaMask’s account selector, choose <strong>Add wallet → Import an account</strong>. Paste the private test keys printed in Terminal, one at a time.</p>
-        <p>Match the imported accounts to these public addresses.</p>
+        <p>Match the imported accounts to these public addresses. The employer account is only needed to record verifications on-chain.</p>
         <dl class="record">
           <div><dt>Student</dt><dd><code data-setup="student"></code></dd></div>
           <div><dt>University</dt><dd><code data-setup="university"></code></dd></div>
+          <div><dt>Employer</dt><dd><code data-setup="employer"></code></dd></div>
         </dl>
       </li>
       <li>

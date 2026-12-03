@@ -1,10 +1,82 @@
-import { bindForm, downloadJson, findIssuance, getWallet, hashText, proofMessage, readJson, readText, registry } from "./shared.js";
+import { CLAIM_FIELDS, createPresentation, decryptCredential } from "/lib/credential.js";
+import { verifyPresentation } from "/lib/verification.js";
+import {
+  bindForm, downloadJson, findIssuance, getWallet, hashText, loadFromStore, proofMessage,
+  readJson, readText, registry
+} from "./shared.js";
+
+const LABELS = {
+  studentId: "Student ID",
+  university: "University",
+  degree: "Degree",
+  issuedAt: "Issued at"
+};
+
+const shareForm = document.querySelector("#create-presentation");
+const claimList = document.querySelector("#claim-list");
+let opened; // { credential, signature } after the student opens a credential
 
 bindForm("register-student", async data => {
   const studentId = readText(data, "studentId");
   const wallet = await getWallet();
   await (await registry.connect(wallet).registerDID(hashText(studentId))).wait();
   return `Registered ${studentId} with wallet ${wallet.address}.`;
+});
+
+// Load the encrypted credential from the off-chain store and decrypt it in
+// the browser with the student's key.
+bindForm("open-credential", async data => {
+  opened = undefined;
+  shareForm.hidden = true;
+  claimList.replaceChildren();
+
+  const keyFile = await readJson(data.get("keyFile"));
+  if (typeof keyFile?.credentialId !== "string" || !/^0x[0-9a-f]{64}$/i.test(keyFile.key)) {
+    throw new Error("Choose the credential key file from the university.");
+  }
+  const encrypted = await loadFromStore(keyFile.credentialId);
+  const record = await decryptCredential(encrypted, keyFile.key);
+  if (!record) {
+    throw new Error("Could not decrypt the credential with this key file.");
+  }
+
+  // One checkbox per claim.
+  for (const field of CLAIM_FIELDS) {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.name = "share";
+    box.value = field;
+    box.checked = true;
+    const text = document.createElement("span");
+    text.textContent = `${LABELS[field]}: ${record.credential.claims[field]}`;
+    label.append(box, text);
+    claimList.append(label);
+  }
+  opened = record;
+  shareForm.hidden = false;
+
+  const status = await verifyPresentation(createPresentation(record.credential, record.signature), registry);
+  if (!status.valid) {
+    return `Credential opened, but it would not verify: ${status.message}`;
+  }
+  return "Credential opened. It is currently valid on-chain.";
+});
+
+// Download a presentation that shows only the checked claims.
+bindForm("create-presentation", async data => {
+  const share = data.getAll("share");
+  if (share.length === 0) {
+    throw new Error("Select at least one claim to share.");
+  }
+  const presentation = createPresentation(opened.credential, opened.signature, share);
+  downloadJson(`presentation-${opened.credential.id}.json`, presentation);
+
+  const hidden = CLAIM_FIELDS.filter(field => !share.includes(field)).map(field => LABELS[field]);
+  if (hidden.length === 0) {
+    return "Presentation downloaded with all claims shared.";
+  }
+  return `Presentation downloaded. Hidden from the employer: ${hidden.join(", ")}.`;
 });
 
 bindForm("sign-proof", async data => {
