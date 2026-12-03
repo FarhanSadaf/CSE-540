@@ -70,7 +70,7 @@ Measured with `scripts/gas-report.js` on the local Hardhat network (Solidity 0.8
 
 | Action | Caller | Gas |
 | --- | --- | --- |
-| Deploy `IssuerRegistry` | Admin | 534,287 |
+| Deploy `IssuerRegistry` | Admin | 534,275 |
 | Deploy `CredentialRegistry` | Admin | 1,042,509 |
 | `authorizeIssuer` | Admin | 47,741 |
 | `revokeIssuerAuthorization` | Admin | 25,847 |
