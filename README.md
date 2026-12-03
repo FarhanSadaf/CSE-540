@@ -6,14 +6,16 @@ Maxwell Goisman, Abdullah Alzoabi, Nawaf Alsufiani, Ju-Won Hyun, Farhan Sadaf
 
 ## Our project
 
-We are building a simple system for verifying university credentials. Universities sign and issue credentials, and verifiers check the issuer’s signature, data integrity, and current validity.
+We are building a system for verifying university credentials. Universities sign and issue credentials. Employers check who signed them, whether the data has changed, and whether the credentials are still valid.
 
-The goal is for students to share their credentials with employers. The student sharing flow and user interface are still planned.
-
-We use smart contracts to track approved universities and credential records. Original credentials and signatures stay off-chain in a local JSON file. The contracts store hashes, wallet addresses, and credential status.
+Students share signed credentials as JSON files. The smart contracts track approved university wallets and store credential hashes, wallet addresses, and status. The original credentials and signatures stay in the JSON files.
 
 ## Main files
 
+- `server.js` - starts the local chain and serves the browser demo.
+- `frontend/pages/` - HTML pages for the browser demo.
+- `frontend/js/` - wallet connections, registration, issuance, and verification.
+- `frontend/styles/` - the stylesheet shared by all demo pages.
 - `contracts/IssuerRegistry.sol` - approves universities and removes their approval.
 - `contracts/CredentialRegistry.sol` - registers student DID hashes and handles issuing, revoking, and checking credentials.
 - `contracts/interfaces/` - defines the interfaces for both contracts.
@@ -25,25 +27,14 @@ We use smart contracts to track approved universities and credential records. Or
 - `scripts/check-contracts.js` - checks contract permissions, invalid inputs, duplicates, revocation, and events.
 - `scripts/integrated-demo.js` - connects the modules and runs the complete demo.
 
-## How the demo works
+## How the command-line demo works
 
 1. The admin approves university wallets.
-2. Students register their DID hashes using test wallets.
-3. The script reads the CSV and creates credentials with new UUIDs and timestamps.
-4. The university signs each credential, and the original data and signature are saved together.
-5. The university registers each credential’s hash through the smart contract.
-6. The verifier checks the signature and the contract record.
-7. The demo checks modified data, a different signer, an invalid signature, and a revoked credential.
-
-**Issuance:**
-
-CSV → Create credential → University signs → Save original and signature → Register hash on-chain
-
-**Verification:**
-
-Read original and signature → Recover signer → Match the recorded issuer → Check hash, issuer approval, and revocation status
-
-Signature verification happens in JavaScript. Contract checks happen through `isCredentialValid()`. Both must pass for the credential to be accepted.
+2. Students register DID hashes with their test wallets.
+3. The script reads the CSV and creates a credential with a new ID and timestamp for each row.
+4. The university signs each credential. The script saves the data and signature together in JSON.
+5. The university records each credential’s hash on the blockchain.
+6. JavaScript checks the signature against the recorded issuer. The contract function `isCredentialValid()` checks the hash, issuer approval, and revocation status. Both checks must pass.
 
 ## Demo results
 
@@ -57,34 +48,49 @@ The demo issues and verifies 20 credentials for 5 students, then checks four inv
 | Invalid signature | false |
 | Revoked credential | false |
 
-The wrong-signer case uses another approved university. Its signature is rejected because it does not match the university that issued that credential.
+The wrong-signer case uses a second approved university. Verification requires a signature from the university that issued the credential.
 
 ## Tools
 
 Solidity, Hardhat, Ethers.js, Node.js, and SHA-256.
 
-Everything currently runs on a local Hardhat network using test wallets.
+The demo runs on a local Hardhat network with test wallets.
 
 ## How to run it
 
-Use Node.js 22.13 or newer. From the project folder, run:
+The browser demo requires Node.js 22.13 or newer. Run these commands from the project folder.
 
 ```bash
 npm ci
 npm run compile
+node server.js
+```
+
+The homepage is at `http://localhost:3000`. The server starts the local chain and prints the private test keys for both demo accounts in Terminal.
+
+| Page | Purpose |
+| --- | --- |
+| `/setup` | Shows how to add the local network, import the test accounts, and connect MetaMask. |
+| `/student` | Registers student IDs and signs wallet ownership requests. |
+| `/university` | Issues and revokes signed credentials using an approved university wallet. |
+| `/employer` | Checks signed credentials and verifies student wallet ownership. |
+
+For wallet ownership proof, the employer creates a request and keeps that tab open. The student signs the request on `/student` in another tab. The signed proof goes back to the employer tab. Each server restart starts a fresh chain.
+
+### Command-line checks
+
+Run these checks after installing dependencies and compiling the contracts.
+
+```bash
 npx hardhat run scripts/check-contracts.js
 npx hardhat run scripts/integrated-demo.js
 ```
 
-The integrated demo saves original credentials and signatures to `data/signed-credentials.json`. Git ignores this generated file.
-
-Each run deploys fresh local contracts and appends new credentials to the JSON file. Records from earlier runs belong to those earlier deployments.
+The integrated demo adds signed credentials to `data/signed-credentials.json`. Git ignores this file. Each run deploys fresh contracts, so the saved records belong to the deployment that issued them.
 
 ## What we still need to do
 
-- Make an interface for students, universities, and employers.
-- Add proof that a student presenting a credential owns its associated wallet.
-- Improve credential storage and student sharing.
+- Improve credential storage and student sharing beyond downloaded JSON files.
 - Extend testing and measure gas costs for the final report.
 
-This is a class project using dummy data, with no connection to ASU systems. It checks signatures and recorded credential status; it does not determine whether an approved university’s original academic claims are truthful.
+This class project uses dummy data and runs independently of ASU systems. The issuer is responsible for the academic claims in each credential.

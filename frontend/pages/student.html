@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student | Credential Registry</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="/">Credential Registry</a>
+      <nav aria-label="Main navigation">
+        <a href="/student" aria-current="page">Student</a>
+        <a href="/university">University</a>
+        <a href="/employer">Employer</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-heading">
+      <div>
+        <h1>Student</h1>
+        <p class="intro">Register your wallet or respond to an employer’s proof request.</p>
+      </div>
+      <div class="wallet">
+        <button type="button" id="connect-wallet">Connect wallet</button>
+        <output id="wallet-status">Not connected</output>
+        <code id="wallet-address" hidden></code>
+        <output id="wallet-feedback"></output>
+      </div>
+    </div>
+
+    <div class="task-grid">
+      <section class="panel">
+        <h2>Register your student ID</h2>
+        <p>Use your student wallet. Give the university your ID and the wallet address shown after registration.</p>
+        <form id="register-student">
+          <label for="register-id">Student ID</label>
+          <input id="register-id" name="studentId" placeholder="STUDENT-001" required>
+          <button>Register student</button>
+          <output></output>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Prove wallet ownership</h2>
+        <p>Upload the employer’s proof request and sign it with the wallet used to register.</p>
+        <form id="sign-proof">
+          <label for="request-file">Proof request from employer</label>
+          <input id="request-file" name="request" type="file" accept=".json,application/json" required>
+          <button>Sign proof request</button>
+          <output></output>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="/student.js"></script>
+</body>
+</html>
