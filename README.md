@@ -3,7 +3,7 @@
 
 Maxwell Goisman, Abdullah Alzoabi, Nawaf Alsufiani, Ju-Won Hyun, Farhan Sadaf
 
-Final report: [`docs/Team25_2026FallB_CSE 540_Decentralized IAM dApp Project Report.pdf`](docs/)
+Final report: https://docs.google.com/document/d/13ukMX4fIyGR_i4JyV3NS-6q38XUpu95NM5v6P56Eev0/edit?tab=t.0
 
 ## The problem
 
