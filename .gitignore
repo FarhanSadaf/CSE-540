@@ -2,4 +2,6 @@ node_modules/
 artifacts/
 cache/
 coverage/
+data/encrypted-credentials.json
+data/demo-encrypted-credentials.json
 data/signed-credentials.json

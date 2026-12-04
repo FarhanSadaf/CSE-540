@@ -1,4 +1,7 @@
-import { BrowserProvider, Contract, JsonRpcProvider, sha256, toUtf8Bytes } from "/ethers.js";
+import { BrowserProvider, Contract, JsonRpcProvider } from "/ethers.js";
+import { hashText } from "/lib/credential.js";
+
+export { hashText };
 
 export const deployment = await (await fetch("/deployment.json")).json();
 const reader = new JsonRpcProvider(deployment.rpcUrl);
@@ -11,8 +14,24 @@ const walletFeedback = document.querySelector("#wallet-feedback");
 const walletInstructions = document.querySelector("#wallet-instructions");
 const walletNextStep = document.querySelector("#wallet-next-step");
 
-export const hashText = text => sha256(toUtf8Bytes(text));
-export const credentialHash = credential => hashText(JSON.stringify(credential));
+// Saves an encrypted credential in the off-chain store (server.js).
+export async function saveToStore(id, encrypted) {
+  const response = await fetch("/api/credentials", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, encrypted })
+  });
+  if (!response.ok) throw new Error((await response.json()).error);
+}
+
+// Loads an encrypted credential from the off-chain store.
+export async function loadFromStore(id) {
+  const response = await fetch(`/api/credentials/${id}`);
+  if (!response.ok) {
+    throw new Error("The off-chain store has no credential with this ID. Was the server restarted?");
+  }
+  return (await response.json()).encrypted;
+}
 
 export async function findIssuance(id) {
   const [event] = await registry.queryFilter(registry.filters.CredentialIssued(hashText(id)));

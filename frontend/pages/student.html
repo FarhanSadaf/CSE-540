@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Student | Credential Registry</title>
   <link rel="stylesheet" href="/styles.css">
+  <script type="importmap">{"imports":{"ethers":"/ethers.js"}}</script>
 </head>
 <body>
   <header class="site-header">
@@ -22,7 +23,7 @@
     <div class="page-heading">
       <div>
         <h1>Student</h1>
-        <p class="intro">Register your wallet or respond to an employer’s proof request.</p>
+        <p class="intro">Register your wallet, share selected claims from a credential, or respond to an employer’s proof request.</p>
       </div>
       <div class="wallet">
         <button type="button" id="connect-wallet">Connect wallet</button>
@@ -40,6 +41,25 @@
           <label for="register-id">Student ID</label>
           <input id="register-id" name="studentId" placeholder="STUDENT-001" required>
           <button>Register student</button>
+          <output></output>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Share a credential</h2>
+        <p>Open your encrypted credential with the key file from the university, then choose which claims the employer can see.</p>
+        <form id="open-credential">
+          <label for="key-file">Credential key file</label>
+          <input id="key-file" name="keyFile" type="file" accept=".json,application/json" required>
+          <button>Open credential</button>
+          <output></output>
+        </form>
+        <form id="create-presentation" hidden>
+          <fieldset class="claims">
+            <legend>Claims to share</legend>
+            <div id="claim-list"></div>
+          </fieldset>
+          <button>Download presentation</button>
           <output></output>
         </form>
       </section>
