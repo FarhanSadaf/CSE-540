@@ -1,6 +1,6 @@
 // Tests for the off-chain parts: selective disclosure, signatures, encryption,
 // the encrypted store, and checking presentations against the contracts.
-// Run with: npx hardhat test
+// Run with npm test.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -32,6 +32,7 @@ function sampleCredential() {
   return createCredential("STUDENT-001", "Demo University", "B.S. in Computer Science");
 }
 
+// Full and partial presentations produce the same digest while keeping hidden values and salts private.
 describe("selective disclosure", () => {
   it("gives every claim its own salt", () => {
     const { salts } = sampleCredential();
@@ -99,6 +100,7 @@ describe("selective disclosure", () => {
   });
 });
 
+// Check that valid signatures identify the university and malformed signatures are rejected.
 describe("signatures", () => {
   it("recovers the university that signed", async () => {
     const [, university] = await ethers.getSigners();
@@ -112,6 +114,7 @@ describe("signatures", () => {
   });
 });
 
+// Test decryption with the right key and confirm the store keeps ciphertext only.
 describe("encryption and the off-chain store", () => {
   it("decrypts only with the right key", async () => {
     const record = { credential: sampleCredential(), signature: "0x1234" };
@@ -142,6 +145,7 @@ describe("encryption and the off-chain store", () => {
   });
 });
 
+// Verify presentations against real issuance records and check tampering, signer mismatches, and revocation.
 describe("checking presentations against the contracts", () => {
   let university, otherUniversity, student, registry, record;
 

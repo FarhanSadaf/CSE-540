@@ -16,14 +16,13 @@ const proofForm = document.querySelector("#verify-proof");
 const proofStatus = proofForm.querySelector("output");
 let checked;   // last presentation found on-chain (valid or not), used for logging
 let verified;  // last presentation that passed every check
-let request;
+let request;   // outstanding proof request, kept in this tab until it is used or replaced
 
 function shortAddress(address) {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
-// Lists the CredentialVerified events for this credential.
-// After a new transaction, pass its block number so the list is not out of date.
+// Rebuild the audit history from events. After recording a check, include its receipt block.
 async function showHistory(credentialId, toBlock = "latest") {
   const events = await registry.queryFilter(registry.filters.CredentialVerified(credentialId), 0, toBlock);
   historyList.replaceChildren();
@@ -41,6 +40,7 @@ async function showHistory(credentialId, toBlock = "latest") {
   }
 }
 
+// Clear earlier results and requests so they cannot be reused for a different presentation.
 bindForm("verify-credential", async data => {
   checked = undefined;
   verified = undefined;
@@ -78,7 +78,7 @@ bindForm("verify-credential", async data => {
   return "Valid credential";
 });
 
-// Saves this check on-chain. verifyAndLogCredential() emits a CredentialVerified event.
+// The employer signs a transaction only when they choose to record the contract's validity check.
 logButton.addEventListener("click", () => runAction(logButton, logStatus, async () => {
   const wallet = await getWallet();
   const transaction = await registry.connect(wallet).verifyAndLogCredential(checked.credentialId, checked.hash);
@@ -87,6 +87,7 @@ logButton.addEventListener("click", () => runAction(logButton, logStatus, async 
   return `Verification recorded in block ${receipt.blockNumber} by ${shortAddress(wallet.address)}.`;
 }));
 
+// Give each proof request a fresh nonce and a short lifetime so old responses cannot be reused.
 proofButton.addEventListener("click", () => {
   request = {
     credentialId: verified.credentialId,
@@ -111,11 +112,13 @@ bindForm("verify-proof", async data => {
       verifyMessage(proofMessage(currentRequest), proof.signature) !== currentCredential.student) {
     throw new Error("The proof does not match this request and student wallet.");
   }
+  // Recheck validity in case the credential was revoked while the student signed the proof.
   if (!(await registry.isCredentialValid(hashText(currentCredential.credentialId), currentCredential.hash))) {
     throw new Error("The credential is no longer valid.");
   }
   if (request !== currentRequest) throw new Error("Verify the response for the latest request.");
 
+  // Consume the request after success so the same proof cannot be accepted again in this tab.
   request = undefined;
   return "Wallet ownership verified.";
 });

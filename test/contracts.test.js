@@ -1,5 +1,5 @@
 // Smart contract tests: access control, input validation, lifecycle, and events.
-// Run with: npx hardhat test
+// Run with npm test.
 
 import assert from "node:assert/strict";
 import { before, beforeEach, describe, it } from "node:test";
@@ -17,6 +17,7 @@ async function reverts(transaction, reason) {
   await assert.rejects(() => send(transaction), new RegExp(reason));
 }
 
+// Exercise the two contracts together with distinct admin, issuer, student, and employer accounts.
 describe("CredentialRegistry and IssuerRegistry", () => {
   let admin, university, otherUniversity, student, otherStudent, employer;
   let issuer, registry;
@@ -35,6 +36,7 @@ describe("CredentialRegistry and IssuerRegistry", () => {
     await send(registry.connect(student).registerDID(hash("STUDENT-001")));
   });
 
+  // The credential registry cannot be created without a nonzero issuer registry address.
   describe("deployment", () => {
     it("rejects a zero IssuerRegistry address", async () => {
       await assert.rejects(
@@ -44,6 +46,7 @@ describe("CredentialRegistry and IssuerRegistry", () => {
     });
   });
 
+  // Check who can manage the approval list and which address or state changes are rejected.
   describe("issuer approval (admin only)", () => {
     it("lets the admin approve and remove universities", async () => {
       assert.equal(await issuer.isAuthorizedIssuer(university.address), true);
@@ -64,6 +67,7 @@ describe("CredentialRegistry and IssuerRegistry", () => {
     });
   });
 
+  // Each wallet gets one nonempty DID hash and an event that the frontend can read.
   describe("DID registration", () => {
     it("emits DIDRegistered", async () => {
       const receipt = await send(registry.connect(otherStudent).registerDID(hash("STUDENT-002")));
@@ -77,6 +81,7 @@ describe("CredentialRegistry and IssuerRegistry", () => {
     });
   });
 
+  // Only an approved issuer can issue to a registered student with an unused ID.
   describe("issuance", () => {
     it("records a valid credential and emits CredentialIssued", async () => {
       await send(registry.connect(university).issueCredential(student.address, id, data));
@@ -106,6 +111,7 @@ describe("CredentialRegistry and IssuerRegistry", () => {
     });
   });
 
+  // A validity check depends on both the stored digest and the issuer's current approval.
   describe("validity checks", () => {
     beforeEach(async () => {
       await send(registry.connect(university).issueCredential(student.address, id, data));
@@ -122,6 +128,7 @@ describe("CredentialRegistry and IssuerRegistry", () => {
     });
   });
 
+  // Only the original issuer can revoke, even when another university is also approved.
   describe("revocation", () => {
     beforeEach(async () => {
       await send(registry.connect(university).issueCredential(student.address, id, data));
@@ -143,6 +150,7 @@ describe("CredentialRegistry and IssuerRegistry", () => {
     });
   });
 
+  // Recorded checks emit the result and verifier address. Read-only checks mine no block.
   describe("verification logging", () => {
     beforeEach(async () => {
       await send(registry.connect(university).issueCredential(student.address, id, data));

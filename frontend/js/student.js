@@ -16,6 +16,7 @@ const shareForm = document.querySelector("#create-presentation");
 const claimList = document.querySelector("#claim-list");
 let opened; // { credential, signature } after the student opens a credential
 
+// Bind the student ID hash to the wallet that sends the registration transaction.
 bindForm("register-student", async data => {
   const studentId = readText(data, "studentId");
   const wallet = await getWallet();
@@ -40,7 +41,7 @@ bindForm("open-credential", async data => {
     throw new Error("Could not decrypt the credential with this key file.");
   }
 
-  // One checkbox per claim.
+  // Build the sharing choices from the same field list used to hash and verify claims.
   for (const field of CLAIM_FIELDS) {
     const label = document.createElement("label");
     const box = document.createElement("input");
@@ -56,6 +57,7 @@ bindForm("open-credential", async data => {
   opened = record;
   shareForm.hidden = false;
 
+  // A credential can decrypt successfully after its on-chain status has changed.
   const status = await verifyPresentation(createPresentation(record.credential, record.signature), registry);
   if (!status.valid) {
     return `Credential opened, but it would not verify: ${status.message}`;
@@ -63,7 +65,7 @@ bindForm("open-credential", async data => {
   return "Credential opened. It is currently valid on-chain.";
 });
 
-// Download a presentation that shows only the checked claims.
+// Include hashes of hidden claims so the employer can still reconstruct the signed digest.
 bindForm("create-presentation", async data => {
   const share = data.getAll("share");
   if (share.length === 0) {
@@ -79,6 +81,7 @@ bindForm("create-presentation", async data => {
   return `Presentation downloaded. Hidden from the employer: ${hidden.join(", ")}.`;
 });
 
+// Sign the employer's request with the student wallet recorded at issuance.
 bindForm("sign-proof", async data => {
   const request = await readJson(data.get("request"));
   const message = proofMessage(request);

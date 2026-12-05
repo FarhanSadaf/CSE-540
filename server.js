@@ -5,11 +5,12 @@ import { ContractFactory, HDNodeWallet, JsonRpcProvider } from "ethers";
 import { artifacts, network } from "hardhat";
 import { loadEncrypted, resetStore, saveEncrypted } from "./credential-management/encrypted-store.js";
 
+// Keep both the demo site and the disposable chain on this machine.
 const host = "127.0.0.1";
 const port = 3000;
 const rpcPort = 8545;
 const rpcUrl = `http://${host}:${rpcPort}`;
-// These are Hardhat's public development wallets.
+// Derive the role wallets from the chain's public test mnemonic so they are funded at startup.
 const mnemonic = "test test test test test test test test test test test junk";
 const [university, student, employer] = [1, 2, 3].map(index =>
   HDNodeWallet.fromPhrase(mnemonic, "", `m/44'/60'/0'/0/${index}`)
@@ -20,6 +21,7 @@ const [university, student, employer] = [1, 2, 3].map(index =>
 const storeFile = new URL("./data/encrypted-credentials.json", import.meta.url);
 resetStore(storeFile);
 
+// Serve a fixed list of files so requests can never read the repository or store directly.
 const files = new Map();
 const routes = {
   "/": "pages/index.html",
@@ -63,7 +65,7 @@ async function readBody(request) {
   return body;
 }
 
-// Off-chain store API. Only encrypted data passes through here.
+// The browser encrypts and decrypts credentials. This API stores and retrieves ciphertext by ID.
 //   POST /api/credentials        body: { id, encrypted }
 //   GET  /api/credentials/<id>   returns { id, encrypted }
 async function handleApi(request, response, path) {
@@ -87,6 +89,7 @@ async function handleApi(request, response, path) {
   sendJson(response, 200, { id, encrypted });
 }
 
+// Read the compiled ABI and bytecode before starting the local chain.
 const [issuerArtifact, credentialArtifact] = await Promise.all([
   artifacts.readArtifact("IssuerRegistry"),
   artifacts.readArtifact("CredentialRegistry")
@@ -102,6 +105,7 @@ await chain.listen();
 const provider = new JsonRpcProvider(rpcUrl);
 
 try {
+  // Deploy the issuer registry first so the credential registry can check university approvals.
   const admin = await provider.getSigner(0);
   const issuer = await new ContractFactory(issuerArtifact.abi, issuerArtifact.bytecode, admin)
     .deploy();
@@ -111,6 +115,7 @@ try {
   await registry.waitForDeployment();
   await (await issuer.authorizeIssuer(university.address)).wait();
 
+  // Let the frontend read the current chain settings, contract interfaces, and public test addresses.
   files.set("/deployment.json", ["application/json", JSON.stringify({
     rpcUrl,
     chainId: Number((await provider.getNetwork()).chainId),

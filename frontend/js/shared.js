@@ -3,6 +3,7 @@ import { hashText } from "/lib/credential.js";
 
 export { hashText };
 
+// Read the contracts directly so opening a page or verifying a presentation needs no wallet prompt.
 export const deployment = await (await fetch("/deployment.json")).json();
 const reader = new JsonRpcProvider(deployment.rpcUrl);
 export const registry = new Contract(deployment.registry.address, deployment.registry.abi, reader);
@@ -33,12 +34,14 @@ export async function loadFromStore(id) {
   return (await response.json()).encrypted;
 }
 
+// The issuance event ties the off-chain ID to the original student and issuer wallets.
 export async function findIssuance(id) {
   const [event] = await registry.queryFilter(registry.filters.CredentialIssued(hashText(id)));
   if (!event) throw new Error("This credential has no issuance record on the demo chain.");
   return event.args;
 }
 
+// Ask MetaMask for a signer on the demo chain when an action needs a signature or transaction.
 export async function getWallet() {
   const wallet = window.ethereum;
   if (!wallet) throw new Error("Open this page in a browser with MetaMask enabled.");
@@ -85,6 +88,7 @@ function showWallet(address) {
   if (walletNextStep) walletNextStep.hidden = !connected;
 }
 
+// Block repeat clicks while an action is pending and show the reason if it fails.
 export async function runAction(button, status, action) {
   button.disabled = true;
   status.dataset.state = "pending";
@@ -132,6 +136,7 @@ export function downloadJson(name, data) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Both roles build the same message, bound to one credential, chain, registry, and expiry.
 export function proofMessage(request) {
   const { credentialId, nonce, expiresAt, chainId, registryAddress } = request ?? {};
   if (typeof credentialId !== "string" || typeof nonce !== "string" ||
@@ -150,6 +155,7 @@ export function proofMessage(request) {
   ].join("\n");
 }
 
+// Show the public addresses and network settings from this run on the setup page.
 for (const element of document.querySelectorAll("[data-setup]")) {
   element.textContent = deployment[element.dataset.setup];
 }
@@ -162,6 +168,7 @@ if (walletButton) {
 
   const wallet = window.ethereum;
   if (wallet) {
+    // Refresh silently when MetaMask changes its account or network permissions for this site.
     async function refreshWallet() {
       let address;
       try {

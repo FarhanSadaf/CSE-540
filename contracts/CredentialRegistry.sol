@@ -4,8 +4,8 @@ pragma solidity ^0.8.34;
 import {ICredentialRegistry} from "./interfaces/ICredentialRegistry.sol";
 import {IIssuerRegistry} from "./interfaces/IIssuerRegistry.sol";
 
-// Keeps track of student DIDs and the credentials universities issue to them.
-// Only hashes are stored here. The real student records stay off-chain.
+/// @notice Registers student DID hashes and tracks university credentials.
+/// @dev The chain stores hashes, wallet addresses, and status. Full credential claims stay off-chain.
 contract CredentialRegistry is ICredentialRegistry {
     struct Credential {
         address student;
@@ -15,16 +15,21 @@ contract CredentialRegistry is ICredentialRegistry {
         bool exists;
     }
 
+    /// @notice The registry that determines which universities are currently approved.
     IIssuerRegistry public issuerRegistry;
     mapping(address => bytes32) internal studentDIDs;
     mapping(bytes32 => Credential) internal credentials;
 
+    /// @notice Deploys the credential registry with an existing issuer registry.
+    /// @param issuerRegistryAddress Address of the registry that manages university approval.
     constructor(address issuerRegistryAddress) {
         require(issuerRegistryAddress != address(0), "Invalid registry address");
         issuerRegistry = IIssuerRegistry(issuerRegistryAddress);
     }
 
-    // A student registers a hash for their DID using their own wallet.
+    /// @notice Registers a student DID hash for the calling wallet.
+    /// @dev Each wallet can register once. A zero hash marks a wallet as unregistered.
+    /// @param didHash Hash of the student's identifier.
     function registerDID(bytes32 didHash) external {
         require(didHash != bytes32(0), "Invalid DID hash");
         require(studentDIDs[msg.sender] == bytes32(0), "DID already registered");
@@ -32,7 +37,11 @@ contract CredentialRegistry is ICredentialRegistry {
         emit DIDRegistered(msg.sender, didHash);
     }
 
-    // An approved university saves the ID and hash of a credential.
+    /// @notice Lets an approved university issue a credential to a registered student.
+    /// @dev Credential IDs are unique across all issuers. The issuance event links the ID to both wallets.
+    /// @param student Wallet address the student used to register their DID.
+    /// @param credentialId Hash of the off-chain credential ID.
+    /// @param credentialHash Digest of the credential ID and salted claim hashes.
     function issueCredential(
         address student,
         bytes32 credentialId,
@@ -55,7 +64,9 @@ contract CredentialRegistry is ICredentialRegistry {
         emit CredentialIssued(credentialId, msg.sender, student);
     }
 
-    // The university that issued a credential can revoke it.
+    /// @notice Lets the original issuing university permanently revoke a credential.
+    /// @dev The record remains on-chain so later checks can identify it as revoked.
+    /// @param credentialId Hash of the off-chain credential ID.
     function revokeCredential(bytes32 credentialId) external {
         Credential storage cred = credentials[credentialId];
         require(cred.exists, "Credential does not exist");
@@ -65,7 +76,11 @@ contract CredentialRegistry is ICredentialRegistry {
         emit CredentialRevoked(credentialId);
     }
 
-    // Checks the hash and whether the credential is still valid. Free to call.
+    /// @notice Checks whether a presented hash matches an active credential.
+    /// @dev Checking issuer approval here makes all of an issuer's credentials invalid while approval is removed.
+    /// @param credentialId Hash of the off-chain credential ID.
+    /// @param presentedCredentialHash Digest reconstructed from the presented claims and hidden claim hashes.
+    /// @return True if the hash matches an existing, unrevoked credential from a currently approved issuer.
     function isCredentialValid(
         bytes32 credentialId,
         bytes32 presentedCredentialHash
@@ -77,7 +92,11 @@ contract CredentialRegistry is ICredentialRegistry {
             && issuerRegistry.isAuthorizedIssuer(cred.issuer);
     }
 
-    // Same check, but also saves a verification event on-chain.
+    /// @notice Runs the validity check and records the result and caller's address in an event.
+    /// @dev This optional audit record requires a transaction. Use isCredentialValid for a read-only check.
+    /// @param credentialId Hash of the off-chain credential ID.
+    /// @param presentedCredentialHash Digest reconstructed from the presentation.
+    /// @return True if the credential passed the on-chain validity check.
     function verifyAndLogCredential(
         bytes32 credentialId,
         bytes32 presentedCredentialHash
