@@ -182,6 +182,6 @@ Cost in ETH = gas × gas price (gwei) × 10⁻⁹. At 10 gwei, issuing one crede
 | Abdullah Alzoabi | Hardhat project setup, Solidity interfaces (IIssuerRegistry, ICredentialRegistry), setup and usage documentation |
 | Nawaf Alsufiani | Initial credential management module for creating, hashing, and testing sample credentials |
 | Ju-Won Hyun | University signatures, encrypted off-chain storage, selective disclosure, and verification logging, connected to the contracts and front end; 30 automated tests and the gas report |
-| Farhan Sadaf | Front end for the setup, university, student, and employer pages, and the demo server |
+| Farhan Sadaf | Front end for the setup, university, student, employer pages, demo server, and end-to-end browser demo testing |
 
 This class project uses dummy data and runs independently of ASU systems. The issuer is responsible for the academic claims in each credential.
